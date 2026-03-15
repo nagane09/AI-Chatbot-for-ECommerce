@@ -2,44 +2,61 @@ import React, { useState, useEffect, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
 import { sendAiMessage } from "../../api/ai";
 import ProductCard from "../../components/shop/ProductCard";
-import { Send, Bot, User, Sparkles, Loader2, Maximize2, Minimize2, X, MessageSquare } from "lucide-react";
+import { Send, Bot, User, Sparkles, Loader2, Maximize2, Minimize2, X, MessageSquare, Mic } from "lucide-react";
 
 const AiChat = () => {
+
   const [searchParams, setSearchParams] = useSearchParams();
-  const [isOpen, setIsOpen] = useState(false); 
-  const [isFullPage, setIsFullPage] = useState(false); 
+  const [isOpen, setIsOpen] = useState(false);
+  const [isFullPage, setIsFullPage] = useState(false);
   const [input, setInput] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [listening, setListening] = useState(false);
+
+  const chatEndRef = useRef(null);
+  const recognitionRef = useRef(null);
+
   const [messages, setMessages] = useState([
     { role: "ai", content: "Hi! I'm your GreenCart Assistant. Need help finding fresh items?" },
   ]);
-  const [loading, setLoading] = useState(false);
-  const chatEndRef = useRef(null);
+
+  /* ---------------- SEARCH PARAM ---------------- */
 
   useEffect(() => {
     const query = searchParams.get("q");
     if (query) {
       setIsOpen(true);
       handleSendMessage(null, query);
-      setSearchParams({}); 
+      setSearchParams({});
     }
   }, [searchParams]);
+
+  /* ---------------- AUTO SCROLL ---------------- */
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, loading]);
 
+  /* ---------------- SEND MESSAGE ---------------- */
+
   const handleSendMessage = async (e, queryOverride = null) => {
+
     if (e) e.preventDefault();
+
     const text = queryOverride || input;
+
     if (!text.trim()) return;
 
-    setMessages((prev) => [...prev, { role: "user", content: text }]);
+    setMessages(prev => [...prev, { role: "user", content: text }]);
+
     setInput("");
     setLoading(true);
 
     try {
+
       const response = await sendAiMessage(text);
-      setMessages((prev) => [
+
+      setMessages(prev => [
         ...prev,
         {
           role: "ai",
@@ -47,15 +64,82 @@ const AiChat = () => {
           products: response.data.products || [],
         },
       ]);
+
     } catch (error) {
-      setMessages((prev) => [
+
+      setMessages(prev => [
         ...prev,
         { role: "ai", content: "Sorry, I'm having trouble connecting right now." },
       ]);
+
     } finally {
       setLoading(false);
     }
+
   };
+
+  /* ---------------- VOICE SETUP ---------------- */
+
+  useEffect(() => {
+
+    const SpeechRecognition =
+      window.SpeechRecognition || window.webkitSpeechRecognition;
+
+    if (!SpeechRecognition) {
+      console.log("Speech recognition not supported");
+      return;
+    }
+
+    const recognition = new SpeechRecognition();
+
+    recognition.lang = "en-US";
+    recognition.interimResults = false;
+    recognition.continuous = false;
+
+    recognition.onstart = () => {
+      console.log("🎤 Listening...");
+      setListening(true);
+    };
+
+    recognition.onend = () => {
+      console.log("🛑 Mic stopped");
+      setListening(false);
+    };
+
+    recognition.onerror = (event) => {
+      console.error("Voice error:", event.error);
+      setListening(false);
+    };
+
+    recognition.onresult = (event) => {
+
+      const transcript = event.results[0][0].transcript;
+
+      console.log("Voice detected:", transcript);
+
+      setInput(transcript);
+
+      handleSendMessage(null, transcript);
+    };
+
+    recognitionRef.current = recognition;
+
+  }, []);
+
+  /* ---------------- START VOICE ---------------- */
+
+  const startVoiceInput = () => {
+
+    if (!recognitionRef.current) {
+      alert("Voice recognition not supported in this browser");
+      return;
+    }
+
+    recognitionRef.current.start();
+
+  };
+
+  /* ---------------- CHAT CLOSED BUTTON ---------------- */
 
   if (!isOpen) {
     return (
@@ -70,56 +154,127 @@ const AiChat = () => {
 
   const containerStyle = isFullPage
     ? "fixed inset-0 z-[1000] bg-white flex flex-col"
-    : "fixed bottom-6 right-6 z-[1000] w-[380px] h-[550px] bg-white shadow-2xl rounded-3xl overflow-hidden border border-gray-200 flex flex-col animate-in slide-in-from-bottom-5";
+    : "fixed bottom-6 right-6 z-[1000] w-[380px] h-[550px] bg-white shadow-2xl rounded-3xl overflow-hidden border border-gray-200 flex flex-col";
 
   return (
+
     <div className={containerStyle}>
+
+      {/* HEADER */}
+
       <div className="bg-green-600 p-4 text-white flex items-center justify-between shadow-md">
+
         <div className="flex items-center gap-2">
           <Sparkles size={18} className="text-green-200" />
           <h2 className="font-bold text-sm">GreenCart AI Assistant</h2>
         </div>
+
         <div className="flex items-center gap-1">
-          <button onClick={() => setIsFullPage(!isFullPage)} className="p-2 hover:bg-green-700 rounded-lg">
+
+          <button
+            onClick={() => setIsFullPage(!isFullPage)}
+            className="p-2 hover:bg-green-700 rounded-lg"
+          >
             {isFullPage ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
           </button>
-          <button onClick={() => { setIsOpen(false); setIsFullPage(false); }} className="p-2 hover:bg-green-700 rounded-lg">
+
+          <button
+            onClick={() => {
+              setIsOpen(false);
+              setIsFullPage(false);
+            }}
+            className="p-2 hover:bg-green-700 rounded-lg"
+          >
             <X size={18} />
           </button>
+
         </div>
       </div>
 
+      {/* CHAT BODY */}
+
       <div className="flex-1 overflow-y-auto p-4 space-y-6 bg-gray-50/50">
+
         {messages.map((msg, idx) => (
-          <div key={idx} className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
+
+          <div
+            key={idx}
+            className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}
+          >
+
             <div className={`flex gap-3 max-w-[90%] ${msg.role === "user" ? "flex-row-reverse" : "flex-row"}`}>
-              <div className={`h-8 w-8 rounded-full flex items-center justify-center shrink-0 shadow-sm ${msg.role === "ai" ? "bg-green-100 text-green-600" : "bg-blue-600 text-white"}`}>
+
+              <div
+                className={`h-8 w-8 rounded-full flex items-center justify-center shrink-0 shadow-sm ${
+                  msg.role === "ai"
+                    ? "bg-green-100 text-green-600"
+                    : "bg-blue-600 text-white"
+                }`}
+              >
                 {msg.role === "ai" ? <Bot size={16} /> : <User size={16} />}
               </div>
+
               <div className="space-y-3">
-                <div className={`p-3 rounded-2xl shadow-sm text-sm ${msg.role === "user" ? "bg-blue-600 text-white rounded-tr-none" : "bg-white border border-gray-200 text-gray-800 rounded-tl-none"}`}>
+
+                <div
+                  className={`p-3 rounded-2xl shadow-sm text-sm ${
+                    msg.role === "user"
+                      ? "bg-blue-600 text-white rounded-tr-none"
+                      : "bg-white border border-gray-200 text-gray-800 rounded-tl-none"
+                  }`}
+                >
                   {msg.content}
                 </div>
+
                 {msg.products && msg.products.length > 0 && (
-                  <div className={`grid gap-3 mt-2 ${isFullPage ? "grid-cols-2 md:grid-cols-3 lg:grid-cols-4" : "grid-cols-1"}`}>
+
+                  <div className={`grid gap-3 mt-2 ${
+                    isFullPage
+                      ? "grid-cols-2 md:grid-cols-3 lg:grid-cols-4"
+                      : "grid-cols-1"
+                  }`}>
+
                     {msg.products.map((p) => (
-                      <ProductCard key={p.id} product={{ _id: p.id, name: p.name, price: p.price, images: [p.image], description: p.description }} />
+
+                      <ProductCard
+                        key={p.id}
+                        product={{
+                          _id: p.id,
+                          name: p.name,
+                          price: p.price,
+                          images: [p.image],
+                          description: p.description,
+                        }}
+                      />
+
                     ))}
+
                   </div>
                 )}
+
               </div>
             </div>
           </div>
         ))}
+
         {loading && (
           <div className="flex justify-start gap-3 items-center text-gray-400 italic text-xs">
-            <Loader2 className="animate-spin text-green-600" size={16} /> AI searching...
+            <Loader2 className="animate-spin text-green-600" size={16} />
+            AI searching...
           </div>
         )}
+
         <div ref={chatEndRef} />
+
       </div>
 
-      <form onSubmit={handleSendMessage} className="p-4 bg-white border-t border-gray-100 flex gap-2">
+      {/* INPUT */}
+
+      <form
+        onSubmit={handleSendMessage}
+        className="p-4 bg-white border-t border-gray-100 flex gap-2"
+      >
+
         <input
           type="text"
           value={input}
@@ -127,10 +282,33 @@ const AiChat = () => {
           placeholder="Ask AI..."
           className="flex-1 bg-gray-100 border-none rounded-xl px-4 py-2 outline-none focus:ring-2 focus:ring-green-500 text-sm"
         />
-        <button type="submit" disabled={loading || !input.trim()} className="bg-green-600 text-white p-2 rounded-xl hover:bg-green-700">
+
+        {/* VOICE BUTTON */}
+
+        <button
+          type="button"
+          onClick={startVoiceInput}
+          className={`p-2 rounded-xl ${
+            listening
+              ? "bg-red-500 text-white animate-pulse"
+              : "bg-gray-200 hover:bg-gray-300"
+          }`}
+        >
+          <Mic size={18} />
+        </button>
+
+        {/* SEND BUTTON */}
+
+        <button
+          type="submit"
+          disabled={loading || !input.trim()}
+          className="bg-green-600 text-white p-2 rounded-xl hover:bg-green-700"
+        >
           <Send size={18} />
         </button>
+
       </form>
+
     </div>
   );
 };

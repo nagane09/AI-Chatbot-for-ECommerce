@@ -2,7 +2,7 @@ import React, { useState, useEffect } from "react";
 import { getCategories } from "../../api/categories";
 import { getBrands } from "../../api/brands";
 import { addProduct } from "../../api/products";
-import { addOrUpdateInventory } from "../../api/inventory";
+import { updateInventory } from "../../api/inventory";
 import { toast } from "react-hot-toast";
 import { Upload, X, PackagePlus, Loader2 } from "lucide-react";
 
@@ -36,7 +36,7 @@ const AddProduct = () => {
     try {
       const res = await addProduct(formData);
       if (res.data.success) {
-        await addOrUpdateInventory({
+        await updateInventory({
           productId: res.data.product._id,
           currentStock: product.stock,
           minimumLevel: 5

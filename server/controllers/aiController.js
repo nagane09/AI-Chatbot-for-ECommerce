@@ -26,7 +26,6 @@ function extractFilters(text) {
     .map(w => w.toLowerCase())
     .filter(w => w.length >= 3 && !garbage.includes(w))
     .slice(0, 5);
-
   return filters;
 }
 

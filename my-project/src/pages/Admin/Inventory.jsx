@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { getAllInventory, addOrUpdateInventory } from "../../api/inventory";
+import { getAllInventory, updateInventory } from "../../api/inventory";
 import { Boxes, AlertTriangle, RefreshCw } from "lucide-react";
 import { toast } from "react-hot-toast";
 
@@ -18,7 +18,7 @@ const Inventory = () => {
     if (newStock === null) return;
     
     try {
-      const res = await addOrUpdateInventory({ productId, currentStock: Number(newStock) });
+      const res = await updateInventory({ productId, currentStock: Number(newStock) });
       if (res.data.success) {
         toast.success("Stock Updated");
         fetchStock();
